@@ -1,0 +1,55 @@
+name: Native SceneViewer
+"on": [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  viewer:
+    runs-on: macos-15
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: Viewer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test reader and projection on macOS
+        run: |
+          set -euo pipefail
+          (cd .. && shasum -a 256 -c contracts.sha256)
+          xcodebuild -version
+          xcrun swiftc -parse-as-library Core.swift Layout.swift Checks.swift -o "$RUNNER_TEMP/checks"
+          "$RUNNER_TEMP/checks"
+      - name: Compile Swift and Metal for iPhone
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate --spec project.yml
+          xcodebuild -quiet -project SceneViewer.xcodeproj -scheme SceneViewer \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO build
+      - name: Check exact app contents and package
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/SceneViewer.app"
+          plutil -lint "$app/Info.plist"
+          xcrun lipo "$app/SceneViewer" -verify_arch arm64
+          test -s "$app/default.metallib"
+          (cd "$app" && find . -mindepth 1 -print | LC_ALL=C sort) > "$RUNNER_TEMP/actual"
+          printf '%s\n' ./Info.plist ./PkgInfo ./SceneViewer ./default.metallib > "$RUNNER_TEMP/expected"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/actual"
+          test -z "$(find "$app" -type l -print)"
+          mkdir Payload
+          ditto "$app" Payload/SceneViewer.app
+          zip -qry SceneViewer-unsigned.ipa Payload
+          unzip -tq SceneViewer-unsigned.ipa
+          shasum -a 256 SceneViewer-unsigned.ipa
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: SceneViewer-unsigned
+          path: Viewer/SceneViewer-unsigned.ipa
+          if-no-files-found: error
+          compression-level: 0
