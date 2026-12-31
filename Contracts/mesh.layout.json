@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "magic": "GDM1",
+  "byteOrder": "little",
+  "header": {
+    "format": "<4sHH8I6f",
+    "bytes": 64,
+    "fields": [
+      {
+        "offset": 0,
+        "name": "magic",
+        "format": "4s"
+      },
+      {
+        "offset": 4,
+        "name": "version",
+        "format": "H"
+      },
+      {
+        "offset": 6,
+        "name": "flags",
+        "format": "H"
+      },
+      {
+        "offset": 8,
+        "name": "vertexCount",
+        "format": "I"
+      },
+      {
+        "offset": 12,
+        "name": "indexCount",
+        "format": "I"
+      },
+      {
+        "offset": 16,
+        "name": "rangeCount",
+        "format": "I"
+      },
+      {
+        "offset": 20,
+        "name": "stride",
+        "format": "I"
+      },
+      {
+        "offset": 24,
+        "name": "vertexOffset",
+        "format": "I"
+      },
+      {
+        "offset": 28,
+        "name": "indexOffset",
+        "format": "I"
+      },
+      {
+        "offset": 32,
+        "name": "rangeOffset",
+        "format": "I"
+      },
+      {
+        "offset": 36,
+        "name": "fileBytes",
+        "format": "I"
+      },
+      {
+        "offset": 40,
+        "name": "boundsMin",
+        "format": "3f"
+      },
+      {
+        "offset": 52,
+        "name": "boundsMax",
+        "format": "3f"
+      }
+    ]
+  },
+  "vertex": {
+    "format": "<8f",
+    "bytes": 32,
+    "fields": [
+      {
+        "offset": 0,
+        "name": "position",
+        "format": "3f"
+      },
+      {
+        "offset": 12,
+        "name": "normal",
+        "format": "3f"
+      },
+      {
+        "offset": 24,
+        "name": "uv0",
+        "format": "2f"
+      }
+    ]
+  },
+  "range": {
+    "format": "<III",
+    "bytes": 12,
+    "fields": [
+      {
+        "offset": 0,
+        "name": "firstIndex",
+        "format": "I"
+      },
+      {
+        "offset": 4,
+        "name": "indexCount",
+        "format": "I"
+      },
+      {
+        "offset": 8,
+        "name": "materialSlot",
+        "format": "I"
+      }
+    ]
+  },
+  "index": "<I"
+}
