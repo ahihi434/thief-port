@@ -1,0 +1,58 @@
+name: iOS Phase 0
+"on": [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: Verify contracts
+        run: |
+          set -euo pipefail
+          python -m pip install --only-binary=:all: -r Tests/requirements.txt
+          python -m pytest -q Tests
+          shasum -a 256 -c contracts.sha256
+      - name: Generate project and build for iPhone
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodebuild -version
+          xcodegen generate --spec project.yml
+          xcodebuild -project ContractProbe.xcodeproj -scheme ContractProbe \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO build
+      - name: Inspect and package unsigned probe
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/ContractProbe.app"
+          plutil -lint "$app/Info.plist"
+          xcrun lipo "$app/ContractProbe" -verify_arch arm64
+          test ! -e "$app/_CodeSignature"
+          test ! -e "$app/embedded.mobileprovision"
+          for f in Contracts/*.json; do cmp "$f" "$app/$(basename "$f")"; done
+          if find "$app" \( -iname GameData -o -iname '*.assets' -o -iname '*.dll' \
+            -o -iname '*.mesh' -o -iname '*.resource' -o -iname '*.resS' \) -print | grep .; then
+            echo "Unexpected data in bundle" >&2
+            exit 1
+          fi
+          mkdir Payload
+          ditto "$app" Payload/ContractProbe.app
+          zip -qry ContractProbe-unsigned.ipa Payload
+          unzip -tq ContractProbe-unsigned.ipa
+          shasum -a 256 ContractProbe-unsigned.ipa
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ContractProbe-unsigned
+          path: ContractProbe-unsigned.ipa
+          if-no-files-found: error
+          compression-level: 0
